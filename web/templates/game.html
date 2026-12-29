@@ -15,7 +15,7 @@
         <div class="game-toolbar">
             <a href="/games">{{ t('game_back') }}</a>
             <h1>{{ t('game_' ~ slug ~ '_title') }}</h1>
-            {% if build %}
+            {% if build or html_game %}
             <button type="button" id="game-fullscreen">{{ t('game_fullscreen') }}</button>
             {% endif %}
         </div>
@@ -26,6 +26,15 @@
             <div class="game-loading" id="game-loading">
                 <p>{{ t('game_loading') }}</p>
                 <div class="game-progress"><div id="game-progress-bar"></div></div>
+            </div>
+            <div class="game-rotate-hint">{{ t('game_rotate_hint') }}</div>
+        </div>
+        {% elif html_game %}
+        <div class="game-frame" id="game-frame">
+            <iframe class="game-iframe" id="game-iframe" src="{{ html_game.url }}"
+                    title="{{ t('game_' ~ slug ~ '_title') }}" allow="fullscreen" allowfullscreen></iframe>
+            <div class="game-loading" id="game-loading">
+                <p>{{ t('game_loading') }}</p>
             </div>
             <div class="game-rotate-hint">{{ t('game_rotate_hint') }}</div>
         </div>
@@ -94,6 +103,31 @@
         }).catch(function (message) {
             loading.innerHTML = "<p>" + {{ t('game_load_error') | tojson }} + "</p><p>" + message + "</p>";
         });
+    })();
+    </script>
+    {% elif html_game %}
+    <script>
+    (function () {
+        var frame = document.getElementById("game-frame");
+        var iframe = document.getElementById("game-iframe");
+        var loading = document.getElementById("game-loading");
+
+        function enterFullscreen() {
+            if (frame.requestFullscreen) {
+                frame.requestFullscreen().then(function () {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock("landscape").catch(function () {});
+                    }
+                }).catch(function () {
+                    if (iframe.requestFullscreen) iframe.requestFullscreen();
+                });
+            } else if (iframe.requestFullscreen) {
+                iframe.requestFullscreen();
+            }
+        }
+
+        iframe.addEventListener("load", function () { loading.hidden = true; });
+        document.getElementById("game-fullscreen").addEventListener("click", enterFullscreen);
     })();
     </script>
     {% endif %}

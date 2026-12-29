@@ -7,12 +7,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from flask import Flask, abort, g, redirect, render_template, request
+from flask import Flask, abort, g, redirect, render_template, request, send_from_directory
 
 from analytics_app import create_analytics_app
 from dash_app import create_dash_app
 from game_scores import handle_scores
-from games import GAMES, find_apk, find_unity_build, send_build_file
+from games import GAMES, download_file, find_apk, find_html_game, find_unity_build, send_build_file
 from translations import DEFAULT_LANG, SUPPORTED_LANGS, TRANSLATIONS, translate
 
 # В проде nginx проксирует FastAPI под /api/ (см. nginx/exodus.conf);
@@ -69,15 +69,23 @@ def create_app():
     def games():
         return render_template(
             "games.html",
-            games=[(slug, find_unity_build(slug) is not None) for slug in GAMES],
+            games=[
+                (slug, find_unity_build(slug) is not None or find_html_game(slug) is not None)
+                for slug in GAMES
+            ],
         )
 
     @server.route("/games/<slug>")
     def game(slug):
         if slug not in GAMES:
             abort(404)
+        build = find_unity_build(slug)
         return render_template(
-            "game.html", slug=slug, build=find_unity_build(slug), apk=find_apk(slug),
+            "game.html",
+            slug=slug,
+            build=build,
+            html_game=None if build else find_html_game(slug),
+            apk=find_apk(slug),
         )
 
     @server.route("/games-build/<slug>/<path:filename>")
@@ -85,6 +93,13 @@ def create_app():
         if slug not in GAMES:
             abort(404)
         return send_build_file(slug, filename)
+
+    @server.route("/downloads/<path:filename>")
+    def download(filename):
+        base, name = download_file(filename)
+        if base is None:
+            abort(404)
+        return send_from_directory(base, name, as_attachment=True)
 
     # Ad networks look for this at the root of the developer site named in the store listing
     @server.route("/app-ads.txt")
