@@ -130,19 +130,47 @@ uvicorn main:app --port 8000
 перезапуск изменившегося сервиса. Если после обновления игра не загружается, проверьте, что файл
 `web/games_builds/seaplane/Build/FlightBounty.data.unityweb` весит десятки мегабайт, а не около 130 байт.
 
-## Браузерные игры (Unity WebGL)
+## Браузерные игры (Unity WebGL и HTML5/canvas)
 
 Раздел `/games` показывает список игр из `web/games.py`, страница игры находится по адресу `/games/<slug>`.
 Пока сборки нет, на странице показывается заглушка.
 
-Сборка лежит в git в том виде, в каком её выдаёт Unity: `web/games_builds/<slug>/`
-(`Build/`, `TemplateData/`, `index.html`). Файлы `.unityweb` хранятся в Git LFS, поэтому перед коммитом
-новой сборки на машине должен быть установлен `git-lfs`, иначе они уйдут в обычный git.
-Сборку отдаёт сам Flask под `/games-build/<slug>/…`.
+Сейчас в проекте три игры:
+
+| slug | Игра | Тип |
+| --- | --- | --- |
+| `seaplane` | FLIGHTBOUNTY | Unity WebGL (`Build/`, `TemplateData/`, `index.html`) |
+| `monstrik` | Монстрик-Считайка: Волшебная Кухня | HTML5/canvas (`index.html`, `js/`) |
+| `pozharnaya` | Пожарная машина — спаси друзей! | HTML5/canvas (`index.html`, `js/`) |
+
+Все сборки лежат в `web/games_builds/<slug>/` и раздаются Flask'ой под `/games-build/<slug>/…`.
+Файлы `.unityweb` хранятся в Git LFS, поэтому перед коммитом Unity-сборки на машине должен быть установлен
+`git-lfs`, иначе они уйдут в обычный git. HTML5-игры — обычные текстовые файлы, LFS им не нужен.
+
+Unity-сборка подключается шаблоном через `createUnityInstance`, HTML5/canvas-игра (с `index.html` и `js/*.js`)
+встраивается в ту же игровую рамку через `<iframe>` с полноэкранной кнопкой и подсказкой о повороте телефона.
+
+Сборка Unity собрана с Gzip + Decompression Fallback, поэтому особые заголовки в nginx не нужны.
+Если пересобрать её с Brotli/Gzip без fallback (`.br`/`.gz`), Flask сам выставит `Content-Encoding`,
+но Brotli в браузере работает только по HTTPS.
 
 Сборка собрана с Gzip + Decompression Fallback, поэтому особые заголовки в nginx не нужны.
 Если пересобрать её с Brotli/Gzip без fallback (`.br`/`.gz`), Flask сам выставит `Content-Encoding`,
 но Brotli в браузере работает только по HTTPS.
+
+### Android APK
+
+На странице каждой игры есть кнопка «Скачать APK». Файлы лежат в `web/downloads/`
+(локально) или в `/var/www/downloads` на сервере, переменная `EXODUS_DOWNLOADS_DIR`
+переопределяет каталог; раздаются по `/downloads/<имя>` (Flask или nginx).
+
+| slug | APK |
+| --- | --- |
+| `seaplane` | `FlightBounty.apk` (133 МБ, на сервере) |
+| `monstrik` | `Monstrik-Schitayka-dragon.apk` (5 МБ) |
+| `pozharnaya` | `Pomoshchniki-goroda.apk` (1 МБ) |
+
+У APK разные package ID (`com.opencode.*`), поэтому они не заменяют друг друга на телефоне.
 
 ### Таблица рекордов
 
@@ -154,4 +182,6 @@ uvicorn main:app --port 8000
 
 ### Новая игра
 
-Добавить slug в `GAMES` (`web/games.py`) и строки `game_<slug>_title` / `game_<slug>_desc` в `web/translations.py`.
+Положить сборку в `web/games_builds/<slug>/`, добавить slug в `GAMES` (`web/games.py`)
+и строки `game_<slug>_title` / `game_<slug>_desc` в `web/translations.py` (RU и EN).
+Unity-сборка определяется по `Build/*.loader.js`, HTML5/canvas — по `index.html` + `js/*.js`.
