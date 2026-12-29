@@ -24,6 +24,22 @@ async function parseError(response) {
     }
 }
 
+// Chrome оборачивает сетевые сбои в TypeError("Failed to fetch"), а точный код
+// (например net::ERR_CERT_DATE_INVALID или net::ERR_CONNECTION_RESET) кладёт в cause.
+function formatError(err, startedAt) {
+    const message = err && err.message ? err.message : String(err);
+    const cause = err && err.cause;
+    let detail = "";
+    if (cause) {
+        detail = cause.message || String(cause);
+        if (cause.name && cause.name !== "DOMException") detail = `${cause.name}: ${detail}`;
+    }
+    const text = detail && !message.includes(detail) ? `${message} (${detail})` : message;
+    const elapsed = Math.round(performance.now() - startedAt);
+    const online = navigator.onLine ? "online" : "offline";
+    return `${text} [${elapsed} ms, ${online}]`;
+}
+
 function downloadText(filename, text) {
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -48,6 +64,7 @@ form.addEventListener("submit", async (event) => {
 
     const formData = new FormData();
     formData.append("file", file);
+    const startedAt = performance.now();
 
     try {
         const response = await fetch(`${API_BASE_URL}/transcription/transcribe`, {
@@ -62,7 +79,7 @@ form.addEventListener("submit", async (event) => {
         transcriptSection.hidden = false;
         showStatus(I18N.js_status_done);
     } catch (err) {
-        showStatus(`${I18N.js_error_recognition_prefix}${err.message}`, true);
+        showStatus(`${I18N.js_error_recognition_prefix}${formatError(err, startedAt)}`, true);
     } finally {
         transcribeBtn.disabled = false;
     }
@@ -106,6 +123,7 @@ chatForm.addEventListener("submit", async (event) => {
 
     chatSendBtn.disabled = true;
     showChatStatus(I18N.js_chat_thinking);
+    const startedAt = performance.now();
 
     try {
         const response = await fetch(`${API_BASE_URL}/transcription/chat`, {
@@ -124,7 +142,7 @@ chatForm.addEventListener("submit", async (event) => {
         renderChatHistory();
         showChatStatus("");
     } catch (err) {
-        showChatStatus(`${I18N.js_error_chat_prefix}${err.message}`, true);
+        showChatStatus(`${I18N.js_error_chat_prefix}${formatError(err, startedAt)}`, true);
     } finally {
         chatSendBtn.disabled = false;
     }
@@ -142,6 +160,7 @@ correctBtn.addEventListener("click", async () => {
 
     correctBtn.disabled = true;
     showStatus(I18N.js_status_correcting);
+    const startedAt = performance.now();
 
     const correctionPrompt = document.getElementById("correction-prompt-input").value.trim();
 
@@ -162,7 +181,7 @@ correctBtn.addEventListener("click", async () => {
         transcriptEl.value = data.corrected_text;
         showStatus(I18N.js_status_done);
     } catch (err) {
-        showStatus(`${I18N.js_error_correction_prefix}${err.message}`, true);
+        showStatus(`${I18N.js_error_correction_prefix}${formatError(err, startedAt)}`, true);
     } finally {
         correctBtn.disabled = false;
     }
@@ -174,6 +193,7 @@ summarizeBtn.addEventListener("click", async () => {
 
     summarizeBtn.disabled = true;
     showStatus(I18N.js_status_summarizing);
+    const startedAt = performance.now();
 
     const summaryPrompt = document.getElementById("summary-prompt-input").value.trim();
 
@@ -195,7 +215,7 @@ summarizeBtn.addEventListener("click", async () => {
         summarySection.hidden = false;
         showStatus(I18N.js_status_done);
     } catch (err) {
-        showStatus(`${I18N.js_error_summarization_prefix}${err.message}`, true);
+        showStatus(`${I18N.js_error_summarization_prefix}${formatError(err, startedAt)}`, true);
     } finally {
         summarizeBtn.disabled = false;
     }
